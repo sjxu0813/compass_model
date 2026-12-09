@@ -6,7 +6,6 @@ from ast import literal_eval
 import bambi as bmb
 import arviz as az
 from itertools import combinations
-from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
 
 # compute accuracy
@@ -126,32 +125,29 @@ def build_choice_predictors_single(simulation_data):
     before = trialwise_data.loc[trialwise_data['position_next'].between(-5, -1)].copy()
     before['position'] = before['position_next']
     before['change_trial'] = before['next_change_trial']
-    before['strategy1_diff'] = before['rel_diff']
-    before['strategy2_diff'] = before['new_diff_for_next_change']
-    before['strategy3_diff'] = before['irrel_diff']
-    before['strategy4_diff'] = before['new_opposite_diff_for_next_change']
+    before['preswitch_diff'] = before['rel_diff']
+    before['postswitch_diff'] = before['new_diff_for_next_change']
 
     after = trialwise_data.loc[trialwise_data['position_prev'].between(0, 5)].copy()
     after['position'] = after['position_prev']
     after['change_trial'] = after['previous_change_trial']
-    after['strategy1_diff'] = after['old_diff_for_previous_change']
-    after['strategy2_diff'] = after['rel_diff']
-    after['strategy3_diff'] = after['old_opposite_diff_for_previous_change']
-    after['strategy4_diff'] = after['irrel_diff']
+    after['preswitch_diff'] = after['old_diff_for_previous_change']
+    after['postswitch_diff'] = after['rel_diff']
 
     peak_change_data = pd.concat([before, after], ignore_index = True).sort_values(['parameter_set', 'blockID', 'ring_label', 'change_trial', 'position']).reset_index(drop = True)
     peak_change_data["position"] = peak_change_data["position"].astype(int).astype(str)
 
     trialwise_data = trialwise_data[['model_type', 'parameter_set', 'task', 'blockID', 'trialID', 'ring_label', 'ring', 'reward_dist',
-                                     'left_pos', 'right_pos', 'left_stim', 'right_stim', 'choice', 'experience_diff', 'R1_diff', 'R2_diff', 
-                                     'rel_diff', 'irrel_diff']]
+                                        'left_pos', 'right_pos', 'left_stim', 'right_stim', 'choice', 'experience_diff',
+                                        'R1_diff', 'R2_diff', 'rel_diff', 'irrel_diff']]
 
-    peak_change_data = peak_change_data[['model_type', 'parameter_set', 'task', 'blockID', 'trialID', 'ring_label', 'ring', 'reward_dist', 
-                                         'left_pos', 'right_pos', 'left_stim', 'right_stim', 'choice', 'position', 'experience_diff', 'strategy1_diff',
-                                         'strategy2_diff', 'strategy3_diff','strategy4_diff']]
+    peak_change_data = peak_change_data[['model_type', 'parameter_set', 'task', 'blockID', 'trialID', 'ring_label', 'ring', 'reward_dist', 'left_pos', 
+                                            'right_pos', 'left_stim', 'right_stim', 'choice', 'position', 'experience_diff', 'preswitch_diff',
+                                            'postswitch_diff']]
     
     return trialwise_data, peak_change_data
 
+# prepare choice data for the linear mixed model, Day 4
 def build_choice_predictors_double(simulation_data):
     data = simulation_data.loc[simulation_data['task'].eq('choice task two context')].copy()
     data["ring_label"] = data["ring_label"].replace({"map_one": "ring_one", "map_two": "ring_two"})
@@ -218,6 +214,12 @@ def build_choice_predictors_double(simulation_data):
             for n, indices, dist in ((1, old_idx, old_dist), (2, old_idx, new_dist), (3, new_idx, old_dist),(4, new_idx, new_dist)):
                 window[f'strategy{n}_diff'] = [diff(dist, indices, l, r) for l, r in zip(window['left_stim'], window['right_stim'])]
 
+            window['preswitch_diff'] = window['strategy1_diff']
+            window['postswitch_diff'] = (
+                window['strategy4_diff'] if new['context_change']
+                else window['strategy2_diff']
+            )
+            
             window = window.drop(columns = 'dist')
             if new['context_change']:
                 context_windows.append(window)
@@ -235,12 +237,12 @@ def build_choice_predictors_double(simulation_data):
                                      'R1_diff', 'R2_diff', 'rel_diff', 'irrel_diff']]
 
     peak_change_data = peak_change_data[['model_type', 'parameter_set', 'task', 'blockID', 'trialID', 'ring_label', 'ring', 'reward_dist', 'left_pos', 
-                                         'right_pos', 'left_stim', 'right_stim', 'choice', 'position', 'experience_diff', 'strategy1_diff',
-                                         'strategy2_diff', 'strategy3_diff','strategy4_diff']]
+                                         'right_pos', 'left_stim', 'right_stim', 'choice', 'position', 'experience_diff', 'preswitch_diff',
+                                         'postswitch_diff']]
 
     context_change_data = context_change_data[['model_type', 'parameter_set', 'task', 'blockID', 'trialID', 'ring_label', 'ring', 'reward_dist', 'left_pos', 
-                                               'right_pos', 'left_stim', 'right_stim', 'choice', 'position', 'experience_diff', 'strategy1_diff',
-                                               'strategy2_diff', 'strategy3_diff','strategy4_diff']]
+                                               'right_pos', 'left_stim', 'right_stim', 'choice', 'position', 'experience_diff', 'preswitch_diff',
+                                               'postswitch_diff']]
 
     return trialwise_data, context_change_data, peak_change_data
 
@@ -267,13 +269,14 @@ def summarize_data(file):
         "parameter_set": parameter_set,
         "task": task_label,
 
-        "alpha": data["alpha"].iloc[0],
+        "beta": data["beta"].iloc[0],
+        "sigma": data["sigma"].iloc[0],
         "K": data["K"].iloc[0],
         "h_map": data["h_map"].iloc[0],
         "h_peak": data["h_peak"].iloc[0],
         "w_mf": data["w_mf"].iloc[0],
         "w_map": data["w_map"].iloc[0],
-        "eta": data["eta"].iloc[0],
+        "c": data["c"].iloc[0],
 
         "accuracy": data["accuracy"].mean(),
         "n_trials": data["accuracy"].notna().sum()
@@ -429,10 +432,9 @@ def extract_position_effects(model, fitted_model):
     return pd.DataFrame(results).sort_values(["position", "predictor"]).reset_index(drop = True)
 
 # run regression models on simulation data
-def run_model_regressions(model_type):
-    data_dir = "/data/42-julia-hpc-rz-neurowis/shx98ds/compass_model"
-    model_dir = os.path.join(data_dir, "simulation_results_balanced100_fixedbeta", model_type)
-    output_dir = os.path.join(data_dir, "model_behavior_analysis_balanced100_fixedbeta", "regressions", model_type)
+def run_model_regressions(model_type, data_dir, output_dir):
+    model_dir = os.path.join(data_dir, model_type)
+    output_dir = os.path.join(output_dir, "regressions", model_type)
     os.makedirs(output_dir, exist_ok = True)
     folders = {
         "one": os.path.join(model_dir, "single_map", "map_one"),
@@ -455,8 +457,7 @@ def run_model_regressions(model_type):
     trial_columns = ["parameter_set", "choice", "experience_diff", "R1_diff", "R2_diff", 
                      "rel_diff", "irrel_diff"]
 
-    window_columns = ["parameter_set", "choice", "position", "experience_diff", "strategy1_diff", 
-                      "strategy2_diff", "strategy3_diff", "strategy4_diff"]
+    window_columns = ["parameter_set", "choice", "position", "experience_diff", "preswitch_diff", "postswitch_diff"]
 
     D3_trials, D4_trials = [], []
     D3_peak, D4_peak, D4_context = [], [], []
@@ -504,13 +505,11 @@ def run_model_regressions(model_type):
     """
 
     change_formula = """
-        choice ~ (experience_diff + strategy1_diff + strategy2_diff + strategy3_diff + strategy4_diff) * position +
+        choice ~ (experience_diff + preswitch_diff + postswitch_diff) * position +
         (1 | parameter_set) +
         (0 + experience_diff | parameter_set) +
-        (0 + strategy1_diff | parameter_set) +
-        (0 + strategy2_diff | parameter_set) +
-        (0 + strategy3_diff | parameter_set) +
-        (0 + strategy4_diff | parameter_set)
+        (0 + preswitch_diff | parameter_set) +
+        (0 + postswitch_diff | parameter_set)
     """
 
     regressions = {
@@ -531,8 +530,6 @@ def run_model_regressions(model_type):
         "position_beta": []
     }
 
-    n_cores = min(4, int(os.environ.get("SLURM_CPUS_PER_TASK", os.cpu_count() or 1)))
-
     for regression, (data, formula) in regressions.items():
         data = data.copy()
         categorical = ["parameter_set"]
@@ -544,7 +541,7 @@ def run_model_regressions(model_type):
 
         model = bmb.Model(formula, data = data, family = "bernoulli", categorical = categorical)
         fitted_model = model.fit(
-            draws = 1000, tune = 1000, chains = 4, cores = n_cores,
+            draws = 1000, tune = 1000, chains = 4, cores = 1,
             target_accept = 0.95, random_seed = 334424044,
             idata_kwargs = {"log_likelihood": False}
         )
@@ -584,28 +581,18 @@ def run_model_regressions(model_type):
             output.to_csv(os.path.join(output_dir, f"{name}.csv"), index = False)
 
 if __name__ == "__main__":
-    # set path
-    data_dir = "/data/42-julia-hpc-rz-neurowis/shx98ds/compass_model/simulation_results_balanced100_fixedbeta"
-    output_dir = "/data/42-julia-hpc-rz-neurowis/shx98ds/compass_model/model_behavior_analysis_balanced100_fixedbeta"
+    os.chdir(os.path.dirname(os.path.abspath(__file__)))
+    data_dir = "simulation_results_pro_150"
+    output_dir = "model_behavior_analysis_pro_150"
     os.makedirs(output_dir, exist_ok = True)
-    files = glob.glob(os.path.join(data_dir, "**", "*.csv"), recursive = True)
+
+    files = sorted(glob.glob(os.path.join(data_dir, "**", "*_parameter_set_*.csv"), recursive = True))
     overall_results = []
     change_results = []
+    n_workers = 4
 
-    if "SLURM_ARRAY_TASK_ID" in os.environ:
-        model_types = ["flat_NoDecay", "flat_Decay", "hybrid_FreeWeights_NoDecay",
-                       "hybrid_FreeWeights_Decay", "hybrid_Pearce_Hall_NoDecay",
-                       "hybrid_Pearce_Hall_Decay", "full_Bayesian"]
-
-        array_id = int(os.environ["SLURM_ARRAY_TASK_ID"])
-        run_model_regressions(model_types[array_id])
-        raise SystemExit(0)
-
-    # parallel processing
-    n_workers = int(os.environ.get("SLURM_CPUS_PER_TASK", 8))
-
-    with ProcessPoolExecutor(max_workers = n_workers, mp_context = get_context("spawn")) as executor:
-        for overall_result, parameter_summary in executor.map(summarize_data, files):
+    with get_context("spawn").Pool(processes = n_workers) as pool:
+        for overall_result, parameter_summary in pool.imap(summarize_data, files, chunksize = 8):
             overall_results.append(overall_result)
             if parameter_summary is not None:
                 change_results.append(parameter_summary)
@@ -628,3 +615,8 @@ if __name__ == "__main__":
     change_model_summary = change_results.groupby(["model_type", "task", "change_type", "relative_trial"], as_index = False).agg(mean_accuracy = ("accuracy", "mean"), sd_accuracy = ("accuracy", "std"), n_parameter_sets = ("accuracy", "count"))
     change_model_summary["se_accuracy"] = change_model_summary["sd_accuracy"] / np.sqrt(change_model_summary["n_parameter_sets"])
     change_model_summary.to_csv(os.path.join(output_dir, "change_accuracy_model_summary.csv"), index = False)
+
+    jobs = [(model_type, data_dir, output_dir) for model_type in overall_results["model_type"].unique()]
+
+    with get_context("spawn").Pool(processes = n_workers) as pool:
+        pool.starmap(run_model_regressions, jobs, chunksize = 1)

@@ -1,5 +1,6 @@
 import os
-import simulation
+# import simulation
+import simulation_100_fixedbeta_fixedhazards_sumtoone as simulation
 
 models = [
     "flat_NoDecay",
@@ -18,7 +19,7 @@ array_count = int(os.environ["SLURM_ARRAY_TASK_COUNT"])
 jobs = []
 
 for model_type in models:
-    n_parameter_sets = len(simulation.get_parameter_combinations(model_type))
+    n_parameter_sets = len(simulation.sample_parameter_sets(model_type, seed = 1))
 
     for parameter_set in range(1, n_parameter_sets + 1):
         jobs.append((model_type, parameter_set))
@@ -38,6 +39,5 @@ for model_type in models:
         simulation.run_model_simulation(
             model_type = model_type,
             seed = 1,
-            output_dir = "/data/42-julia-hpc-rz-neurowis/shx98ds/compass_model/simulation_results",
             parameter_set_ids = parameter_set_ids
         )

@@ -135,15 +135,15 @@ def build_choice_predictors_single(simulation_data):
     after['preswitch_diff'] = after['old_diff_for_previous_change']
     after['postswitch_diff'] = after['rel_diff']
 
-    peak_change_data = pd.concat([before, after], ignore_index = True).sort_values(['subj_id', 'blockID', 'ring_label', 'change_trial', 'position']).reset_index(drop = True)
+    peak_change_data = pd.concat([before, after], ignore_index = True).sort_values(['parameter_set', 'blockID', 'ring_label', 'change_trial', 'position']).reset_index(drop = True)
     peak_change_data["position"] = peak_change_data["position"].astype(int).astype(str)
 
-    trialwise_data = trialwise_data[['subj_id', 'day', 'task', 'blockID', 'trialID', 'ring_label', 'ring', 'reward_dist',
-                                        'left_choice', 'right_choice', 'left_stim', 'right_stim', 'choice', 'experience_diff',
+    trialwise_data = trialwise_data[['model_type', 'parameter_set', 'task', 'blockID', 'trialID', 'ring_label', 'ring', 'reward_dist',
+                                        'left_pos', 'right_pos', 'left_stim', 'right_stim', 'choice', 'experience_diff',
                                         'R1_diff', 'R2_diff', 'rel_diff', 'irrel_diff']]
 
-    peak_change_data = peak_change_data[['subj_id', 'day', 'task', 'blockID', 'trialID', 'ring_label', 'ring', 'reward_dist', 'left_choice', 
-                                            'right_choice', 'left_stim', 'right_stim', 'choice', 'position', 'experience_diff', 'preswitch_diff',
+    peak_change_data = peak_change_data[['model_type', 'parameter_set', 'task', 'blockID', 'trialID', 'ring_label', 'ring', 'reward_dist', 'left_pos', 
+                                            'right_pos', 'left_stim', 'right_stim', 'choice', 'position', 'experience_diff', 'preswitch_diff',
                                             'postswitch_diff']]
     
     return trialwise_data, peak_change_data
@@ -460,8 +460,7 @@ def run_model_regressions(model_type):
     trial_columns = ["parameter_set", "choice", "experience_diff", "R1_diff", "R2_diff", 
                      "rel_diff", "irrel_diff"]
 
-    window_columns = ["parameter_set", "choice", "position", "experience_diff", "strategy1_diff", 
-                      "strategy2_diff", "strategy3_diff", "strategy4_diff"]
+    window_columns = ["parameter_set", "choice", "position", "experience_diff", "preswitch_diff", "postswitch_diff"]
 
     D3_trials, D4_trials = [], []
     D3_peak, D4_peak, D4_context = [], [], []
@@ -510,10 +509,10 @@ def run_model_regressions(model_type):
 
     change_formula = """
         choice ~ (experience_diff + preswitch_diff + postswitch_diff) * position +
-        (1 | subj_id) +
-        (0 + experience_diff | subj_id) +
-        (0 + preswitch_diff | subj_id) +
-        (0 + postswitch_diff | subj_id)
+        (1 | parameter_set) +
+        (0 + experience_diff | parameter_set) +
+        (0 + preswitch_diff | parameter_set) +
+        (0 + postswitch_diff | parameter_set)
     """
 
     regressions = {
@@ -590,6 +589,8 @@ if __name__ == "__main__":
     # set path
     # data_dir = "/data/42-julia-hpc-rz-neurowis/shx98ds/compass_model/simulation_results_balanced100_fixedbeta"
     # output_dir = "/data/42-julia-hpc-rz-neurowis/shx98ds/compass_model/model_behavior_analysis_balanced100_fixedbeta"
+    # data_dir = "/data/42-julia-hpc-rz-neurowis/shx98ds/compass_model/simulation_results_100_fixedbeta_fixedhazardrate"
+    # output_dir = "/data/42-julia-hpc-rz-neurowis/shx98ds/compass_model/model_behavior_analysis_100_fixedbeta_fixedhazardrate"
     data_dir = "/data/42-julia-hpc-rz-neurowis/shx98ds/compass_model/simulation_results_100_fixedbeta_fixedhazardrate"
     output_dir = "/data/42-julia-hpc-rz-neurowis/shx98ds/compass_model/model_behavior_analysis_100_fixedbeta_fixedhazardrate"
     os.makedirs(output_dir, exist_ok = True)

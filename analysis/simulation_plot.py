@@ -13,8 +13,12 @@ human_dir = os.path.dirname(script_dir)
 
 # model_overall_accuracy = pd.read_csv(os.path.join(script_dir, "results_6models/overall_accuracy.csv"))
 # model_change_accuracy = pd.read_csv(os.path.join(script_dir, "results_6models/change_accuracy.csv"))
-model_overall_accuracy = pd.read_csv(os.path.join(script_dir, "results_7models/overall_accuracy.csv"))
-model_change_accuracy = pd.read_csv(os.path.join(script_dir, "results_7models/change_accuracy.csv"))
+# model_overall_accuracy = pd.read_csv(os.path.join(script_dir, "results_7models/overall_accuracy.csv"))
+# model_change_accuracy = pd.read_csv(os.path.join(script_dir, "results_7models/change_accuracy.csv"))
+# model_overall_accuracy = pd.read_csv(os.path.join(script_dir, "results_100_fixedBeta_fixedhazardrate/overall_accuracy.csv"))
+# model_change_accuracy = pd.read_csv(os.path.join(script_dir, "results_100_fixedBeta_fixedhazardrate/change_accuracy.csv"))
+model_overall_accuracy = pd.read_csv(os.path.join(script_dir, "results_100_fixedbeta_fixedhazardrate_sumtoone/overall_accuracy.csv"))
+model_change_accuracy = pd.read_csv(os.path.join(script_dir, "results_100_fixedbeta_fixedhazardrate_sumtoone/change_accuracy.csv"))
 
 human_data_D3 = pd.read_csv(os.path.join(human_dir, "human_results/expdata_D3.csv"))
 human_data_D4 = pd.read_csv(os.path.join(human_dir, "human_results/expdata_D4.csv"))
@@ -33,7 +37,7 @@ human_peak_change_model_results_D4 = pd.read_csv(os.path.join(human_dir, "human_
 human_context_change_model_results_D4 = pd.read_csv(os.path.join(human_dir, "human_results/human_regression_results/context_change_beta_D4.csv"))
 
 human_regression_dir = os.path.join(human_dir, "human_results/human_regression_results")
-model_regression_dir = os.path.join(script_dir, "model_regression_results")
+model_regression_dir = os.path.join(script_dir, "results_100_fixedbeta_fixedhazardrate_sumtoone/regressions")
 
 models = ["flat_NoDecay", "flat_Decay", "hybrid_FreeWeights_NoDecay", 
           "hybrid_FreeWeights_Decay", "hybrid_Pearce_Hall_NoDecay", 
@@ -87,11 +91,10 @@ for category, file_map in human_files.items():
 
         regression_results[category].append(df)
 
-
 # loading simulation results
 for model in models:
 
-    model_dir = os.path.join(model_regression_dir, model, "bayesian")
+    model_dir = os.path.join(model_regression_dir, model)
 
     group_beta = pd.read_csv(os.path.join(model_dir, "group_beta.csv"))
     position_beta = pd.read_csv(os.path.join(model_dir, "position_beta.csv"))
@@ -270,7 +273,7 @@ ax.spines["right"].set_visible(False)
 plt.tight_layout()
 # plt.show()
 
-fig.savefig(os.path.join(script_dir, "plot/overall_accuracy_human_model.png"), dpi = 300, bbox_inches = "tight")
+fig.savefig(os.path.join(script_dir, "results_100_fixedbeta_fixedhazardrate_sumtoone/plot/overall_accuracy_human_model.png"), dpi = 300, bbox_inches = "tight")
 
 #%%
 # plotting trial-wise accuracy, peak
@@ -340,7 +343,7 @@ for change in ['peak_only_change', 'context_change', 'peak_change']:
     plt.tight_layout()
     # plt.show()
 
-    fig.savefig(os.path.join(script_dir, f"plot/trialwise_accuracy_{change}_human_model.png"), dpi = 300, bbox_inches = "tight")
+    fig.savefig(os.path.join(script_dir, f"results_100_fixedbeta_fixedhazardrate_sumtoone/plot/trialwise_accuracy_{change}_human_model.png"), dpi = 300, bbox_inches = "tight")
 
 # plotting regression results
 plot_order = ["flat_NoDecay", "flat_Decay", "hybrid_FreeWeights_NoDecay",
@@ -357,10 +360,12 @@ plot_data = {
 term_order = {
     "identity": ["experience_diff", "R1_diff", "R2_diff"],
     "relevance": ["experience_diff", "rel_diff", "irrel_diff"],
-    "peak_change": ["experience_diff", "strategy1_diff", "strategy2_diff",
-                    "strategy3_diff", "strategy4_diff"],
-    "context_change": ["experience_diff", "strategy1_diff", "strategy2_diff",
-                       "strategy3_diff", "strategy4_diff"]
+    # "peak_change": ["experience_diff", "strategy1_diff", "strategy2_diff",
+    #                 "strategy3_diff", "strategy4_diff"],
+    # "context_change": ["experience_diff", "strategy1_diff", "strategy2_diff",
+    #                    "strategy3_diff", "strategy4_diff"]
+    "peak_change": ["experience_diff", "preswitch_diff", "postswitch_diff"],
+    "context_change": ["experience_diff", "preswitch_diff", "postswitch_diff"]
 }
 
 # relevance model results
@@ -402,7 +407,7 @@ for day in sorted(relevance_results["day"].unique()):
     # plt.tight_layout()
     # plt.show()
 
-    fig.savefig(os.path.join(script_dir, f"plot/relevance_{day}_human_model.png"), dpi = 300, bbox_inches = "tight")
+    fig.savefig(os.path.join(script_dir, f"results_100_fixedbeta_fixedhazardrate_sumtoone/plot/relevance_{day}_human_model.png"), dpi = 300, bbox_inches = "tight")
 
 # identity model results
 for day in sorted(identity_results["day"].unique()):
@@ -443,7 +448,7 @@ for day in sorted(identity_results["day"].unique()):
     # plt.tight_layout()
     # plt.show()
 
-    fig.savefig(os.path.join(script_dir, f"plot/identity_{day}_human_model.png"), dpi = 300, bbox_inches = "tight")
+    fig.savefig(os.path.join(script_dir, f"results_100_fixedbeta_fixedhazardrate_sumtoone/plot/identity_{day}_human_model.png"), dpi = 300, bbox_inches = "tight")
 
 # context change results
 terms = term_order['context_change']
@@ -492,7 +497,7 @@ ax.legend(frameon = False, loc = "upper right")
 
 plt.tight_layout()
 # plt.show()
-fig.savefig(os.path.join(script_dir, f"plot/context_change_{day}_human_model.png"), dpi = 300, bbox_inches = "tight")
+fig.savefig(os.path.join(script_dir, f"results_100_fixedbeta_fixedhazardrate_sumtoone/plot/context_change_{day}_human_model.png"), dpi = 300, bbox_inches = "tight")
 
 # peak change results
 for day in sorted(peak_change_results["day"].unique()):
@@ -543,5 +548,5 @@ for day in sorted(peak_change_results["day"].unique()):
 
     plt.tight_layout()
     # plt.show()
-    fig.savefig(os.path.join(script_dir, f"plot/peak_change_{day}_human_model.png"), dpi = 300, bbox_inches = "tight")
+    fig.savefig(os.path.join(script_dir, f"results_100_fixedbeta_fixedhazardrate_sumtoone/plot/peak_change_{day}_human_model.png"), dpi = 300, bbox_inches = "tight")
 
