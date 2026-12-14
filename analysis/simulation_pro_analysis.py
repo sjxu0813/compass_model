@@ -4,6 +4,8 @@ import numpy as np
 import pandas as pd
 from ast import literal_eval
 import bambi as bmb
+import pymc as pm
+import pytensor.tensor as pt
 import arviz as az
 from itertools import combinations
 from multiprocessing import get_context
@@ -431,6 +433,14 @@ def extract_position_effects(model, fitted_model):
 
     return pd.DataFrame(results).sort_values(["position", "predictor"]).reset_index(drop = True)
 
+# adding random walk priors
+def adjacent_prior(name, dims=None, shape=None):
+    step_sd = pm.HalfNormal(f"{name}_step_sd", sigma=1.0)
+    steps = pm.Normal(
+        f"{name}_steps_raw", mu=0, sigma=1, dims=dims, shape=shape
+    )
+    return pm.Deterministic(name, step_sd * pt.cumsum(steps, axis=0), dims=dims)
+
 # run regression models on simulation data
 def run_model_regressions(model_type, data_dir, output_dir):
     model_dir = os.path.join(data_dir, model_type)
@@ -533,18 +543,32 @@ def run_model_regressions(model_type, data_dir, output_dir):
     for regression, (data, formula) in regressions.items():
         data = data.copy()
         categorical = ["parameter_set"]
-        if "position" in data.columns:
-            # make positions categorical, with a predictable numerical ordering.
-            position_levels = sorted(data["position"].dropna().unique(), key = lambda x: float(x))
-            data["position"] = pd.Categorical(data["position"], categories = position_levels, ordered = False)
+        priors = None
+
+        if regression in {"D3_peak_change", "D4_peak_change", "D4_context_change"}:
+            data["position"] = pd.Categorical(pd.to_numeric(data["position"]), categories=range(-5, 6), ordered=True)
             categorical.append("position")
 
-        model = bmb.Model(formula, data = data, family = "bernoulli", categorical = categorical)
-        fitted_model = model.fit(
-            draws = 1000, tune = 1000, chains = 4, cores = 1,
-            target_accept = 0.95, random_seed = 334424044,
-            idata_kwargs = {"log_likelihood": False}
-        )
+            priors = {
+                f"{predictor}:position": bmb.Prior(
+                    "GaussianRandomWalk", dist=adjacent_prior, auto_scale=False
+                )
+                for predictor in ["experience_diff", "preswitch_diff", "postswitch_diff"]
+            }
+
+        model = bmb.Model(formula, data = data, family = "bernoulli", categorical = categorical, priors = priors)
+    # for regression, (data, formula) in regressions.items():
+    #     data = data.copy()
+    #     categorical = ["parameter_set"]
+    #     if "position" in data.columns:
+    #         # make positions categorical, with a predictable numerical ordering.
+    #         position_levels = sorted(data["position"].dropna().unique(), key = lambda x: float(x))
+    #         data["position"] = pd.Categorical(data["position"], categories = position_levels, ordered = False)
+    #         categorical.append("position")
+
+    #     model = bmb.Model(formula, data = data, family = "bernoulli", categorical = categorical)
+
+        fitted_model = model.fit(draws = 1000, tune = 1000, chains = 4, cores = 1, target_accept = 0.95, random_seed = 334424044, idata_kwargs = {"log_likelihood": False})
 
         # MCMC diagnostics
         diagnostics = check_model(fitted_model)
@@ -581,9 +605,12 @@ def run_model_regressions(model_type, data_dir, output_dir):
             output.to_csv(os.path.join(output_dir, f"{name}.csv"), index = False)
 
 if __name__ == "__main__":
-    os.chdir(os.path.dirname(os.path.abspath(__file__)))
-    data_dir = "simulation_results_pro_150"
-    output_dir = "model_behavior_analysis_pro_150"
+    # os.chdir(os.path.dirname(os.path.abspath(__file__)))
+    # data_dir = "simulation_results_pro_150"
+    # output_dir = "model_behavior_analysis_pro_150"
+    data_dir = "/data/42-julia-hpc-rz-neurowis/shx98ds/compass_model/simulation_results_pro_150"
+    output_dir = "/data/42-julia-hpc-rz-neurowis/shx98ds/compass_model/model_behavior_analysis/model_behavior_analysis_pro_150"
+    
     os.makedirs(output_dir, exist_ok = True)
 
     files = sorted(glob.glob(os.path.join(data_dir, "**", "*_parameter_set_*.csv"), recursive = True))

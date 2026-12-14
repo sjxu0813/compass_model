@@ -32,7 +32,7 @@ human_peak_change_model_results_D4 = pd.read_csv(os.path.join(human_dir, "human_
 human_context_change_model_results_D4 = pd.read_csv(os.path.join(human_dir, "human_results/human_regression_results/context_change_beta_D4.csv"))
 
 human_regression_dir = os.path.join(human_dir, "human_results/human_regression_results")
-model_regression_dir = os.path.join(script_dir, "model_behavior_analysis_pro_150/regressions")
+model_regression_dir = os.path.join(script_dir, "model_behavior_analysis_pro_150/regressions_randomwalk")
 
 models = [
     "decay_full_bayes_pe_based_map_ucb",
@@ -491,14 +491,14 @@ ax.set_ylim(-1, 4)
 ax.set_yticks(np.arange(-1, 4, 0.5))
 ax.axhline(0, color = "grey", linestyle = "--", linewidth = 1)
 ax.set_ylabel("Beta")
-ax.set_title(f"Context change regression model, {day}", fontsize = 36, fontweight = "bold")
+ax.set_title(f"Context change regression model, {context_change_results['day'].unique()[0]}", fontsize = 36, fontweight = "bold")
 ax.spines["top"].set_visible(False)
 ax.spines["right"].set_visible(False)
 ax.legend(frameon = False, loc = "upper right")
 
 plt.tight_layout()
 # plt.show()
-fig.savefig(os.path.join(script_dir, f"model_behavior_analysis_pro_150/plot/context_change_{day}_human_model.png"), dpi = 300, bbox_inches = "tight")
+fig.savefig(os.path.join(script_dir, f"model_behavior_analysis_pro_150/plot/context_change_{context_change_results['day'].unique()[0]}_human_model.png"), dpi = 300, bbox_inches = "tight")
 
 # peak change results
 for day in sorted(peak_change_results["day"].unique()):
@@ -551,3 +551,5 @@ for day in sorted(peak_change_results["day"].unique()):
     # plt.show()
     fig.savefig(os.path.join(script_dir, f"model_behavior_analysis_pro_150/plot/peak_change_{day}_human_model.png"), dpi = 300, bbox_inches = "tight")
 
+
+# %%
